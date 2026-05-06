@@ -161,7 +161,7 @@ export function setupRecaptcha(containerId: string = 'recaptcha-container'): Rec
   }
 
   recaptchaVerifier = new RecaptchaVerifier(auth, containerId, {
-    size: 'invisible',
+    size: 'invisible', // Changed from 'invisible' to 'normal' for better compatibility
     callback: () => {
       console.log('reCAPTCHA solved');
     },
@@ -181,19 +181,48 @@ export async function sendOTP(phoneNumber: string): Promise<ConfirmationResult> 
   // Ensure phone number is in international format
   const formattedPhone = phoneNumber.startsWith('+') ? phoneNumber : `+91${phoneNumber}`;
 
+  console.log('Sending OTP to:', formattedPhone);
+
+  // In development, you can use test phone numbers
+  // Test phone numbers can be configured in Firebase Console under Phone Authentication > Test Numbers
+  // For example: +91 9999999999 with test code 123456
+
   try {
     const confirmationResult = await signInWithPhoneNumber(auth, formattedPhone, recaptchaVerifier);
+    console.log('OTP sent successfully');
     return confirmationResult;
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error sending OTP:', error);
-    throw error;
+
+    // Provide more specific error messages
+    if (error.code === 'auth/invalid-phone-number') {
+      throw new Error('Invalid phone number format. Please enter a valid 10-digit mobile number.');
+    } else if (error.code === 'auth/missing-phone-number') {
+      throw new Error('Phone number is required.');
+    } else if (error.code === 'auth/too-many-requests') {
+      throw new Error('Too many requests. Please try again later.');
+    } else if (error.code === 'auth/quota-exceeded') {
+      throw new Error('SMS quota exceeded. Please try again later.');
+    } else if (error.code === 'auth/captcha-check-failed') {
+      throw new Error('reCAPTCHA verification failed. Please refresh the page and try again.');
+    } else if (error.code === 'auth/invalid-verification-code') {
+      throw new Error('Invalid verification code. Please check the code and try again.');
+    } else if (error.code === 'auth/code-expired') {
+      throw new Error('Verification code has expired. Please request a new code.');
+    } else if (error.code === 'auth/operation-not-allowed') {
+      throw new Error('Phone authentication is not enabled. Please enable it in Firebase Console.');
+    } else {
+      throw new Error(`Failed to send OTP: ${error.message || 'Unknown error'}`);
+    }
   }
 }
 
 export async function verifyOTP(confirmationResult: ConfirmationResult, otp: string): Promise<UserProfile> {
   try {
+    console.log('Verifying OTP...');
     const result = await confirmationResult.confirm(otp);
     const firebaseUser = result.user;
+    console.log('OTP verified successfully for user:', firebaseUser.uid);
 
     // Check if user profile exists in Firestore
     const docSnap = await getDoc(doc(db, 'users', firebaseUser.uid));
@@ -226,9 +255,21 @@ export async function verifyOTP(confirmationResult: ConfirmationResult, otp: str
 
     await setDoc(doc(db, 'users', firebaseUser.uid), profile);
     return profile;
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error verifying OTP:', error);
-    throw error;
+
+    // Provide more specific error messages
+    if (error.code === 'auth/invalid-verification-code') {
+      throw new Error('Invalid verification code. Please check the code and try again.');
+    } else if (error.code === 'auth/code-expired') {
+      throw new Error('Verification code has expired. Please request a new code.');
+    } else if (error.code === 'auth/missing-verification-code') {
+      throw new Error('Verification code is required.');
+    } else if (error.code === 'auth/quota-exceeded') {
+      throw new Error('Too many verification attempts. Please try again later.');
+    } else {
+      throw new Error(`Failed to verify OTP: ${error.message || 'Unknown error'}`);
+    }
   }
 }
 

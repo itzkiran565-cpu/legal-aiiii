@@ -107,17 +107,13 @@ export default function Auth() {
       return;
     }
 
+    if (mobileNumber.length !== 10) {
+      setError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
     setLoading(true);
     try {
-      // For demo purposes, simulate OTP sending for specific number
-      if (mobileNumber === '9876543210') {
-        // Mock successful OTP send for demo
-        setConfirmationResult({ confirm: async (_otp: string) => ({ user: { uid: 'demo-uid', phoneNumber: '+91' + mobileNumber } }) } as any);
-        setAuthStep('otp');
-        setError(null);
-        return;
-      }
-
       // Setup reCAPTCHA and send real OTP
       setupRecaptcha('recaptcha-container');
       const result = await sendOTP(mobileNumber);
@@ -140,36 +136,23 @@ export default function Auth() {
       return;
     }
 
-    if (!confirmationResult && mobileNumber !== '9876543210') {
+    if (!confirmationResult) {
       setError('Session expired. Please try again.');
       return;
     }
 
     setLoading(true);
     try {
-      // For demo purposes, accept '123456' as valid OTP
-      if (otp === '123456' && mobileNumber === '9876543210') {
-        // Mock successful verification
-        login(
-          pendingUser!.name,
-          pendingUser!.email,
-          pendingUser!.type,
-          pendingUser!.barMembership
-        );
-        setAuthLoading(false);
-        navigate('/dashboard');
-      } else {
-        // Verify real OTP
-        await verifyOTP(confirmationResult, otp);
-        login(
-          pendingUser!.name,
-          pendingUser!.email,
-          pendingUser!.type,
-          pendingUser!.barMembership
-        );
-        setAuthLoading(false);
-        navigate('/dashboard');
-      }
+      // Verify real OTP
+      await verifyOTP(confirmationResult, otp);
+      login(
+        pendingUser!.name,
+        pendingUser!.email,
+        pendingUser!.type,
+        pendingUser!.barMembership
+      );
+      setAuthLoading(false);
+      navigate('/dashboard');
     } catch (err: any) {
       console.error('Error verifying OTP:', err);
       setError(err?.message || 'Invalid OTP. Please try again.');
@@ -554,6 +537,10 @@ export default function Auth() {
                       <p className="text-xs text-slate-600 mt-1.5 flex items-center gap-1">
                         <Shield size={11} className="text-mint-600" />
                         {t('Enter 10-digit mobile number without country code')}
+                      </p>
+                      <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
+                        <AlertCircle size={11} />
+                        {t('Note: Phone authentication must be enabled in Firebase Console')}
                       </p>
                     </div>
 
