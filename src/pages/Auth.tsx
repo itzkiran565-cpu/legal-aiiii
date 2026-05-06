@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Shield, Mail, Lock, User, ArrowRight, Eye, EyeOff,
@@ -7,7 +7,8 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { useTranslation } from '../context/TranslationContext';
-import { signUpWithEmail, signInWithEmail, signInWithGoogle, setupRecaptcha, sendOTP, verifyOTP } from '../firebase/authHelpers';
+import { signUpWithEmail, signInWithEmail, signInWithGoogle, setupRecaptcha, sendOTP, verifyOTP, handleGoogleRedirectResult } from '../firebase/authHelpers';
+import { Capacitor } from '@capacitor/core';
 
 type Mode = 'login' | 'register';
 type UserType = 'citizen' | 'lawyer';
@@ -53,7 +54,39 @@ export default function Auth() {
   const [otp, setOtp] = useState('');
   const [confirmationResult, setConfirmationResult] = useState<any>(null);
 
+  const [redirectLoading, setRedirectLoading] = useState(false);
+
   const isLawyer = userType === 'lawyer';
+
+  // Handle Google OAuth redirect on component mount
+  useEffect(() => {
+    const handleRedirectResult = async () => {
+      if (Capacitor.isNativePlatform()) {
+        setRedirectLoading(true);
+        try {
+          const profile = await handleGoogleRedirectResult();
+          // Store user data and move to mobile verification
+          setPendingUser({
+            name: profile.name,
+            email: profile.email,
+            type: profile.type,
+            barMembership: profile.barMembership,
+          });
+          setAuthStep('mobile');
+        } catch (error: any) {
+          console.error('Redirect result error:', error);
+          // Only show error if it's not a "no redirect result" error
+          if (!error.message?.includes('No redirect result')) {
+            setError('Google sign-in failed. Please try again.');
+          }
+        } finally {
+          setRedirectLoading(false);
+        }
+      }
+    };
+
+    handleRedirectResult();
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -173,6 +206,20 @@ export default function Auth() {
   return (
     <>
       <div className="min-h-screen bg-offwhite-100 flex overflow-hidden">
+      {/* Loading overlay for redirect */}
+      {redirectLoading && (
+        <div className="fixed inset-0 bg-white/90 backdrop-blur-sm z-50 flex items-center justify-center">
+          <div className="text-center">
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+              className="w-8 h-8 border-2 border-mint-600/30 border-t-mint-600 rounded-full mx-auto mb-4"
+            />
+            <p className="text-slate-600 font-medium">Completing Google sign-in...</p>
+          </div>
+        </div>
+      )}
+
       {/* Left Panel */}
       <motion.div
         initial={{ x: -60, opacity: 0 }}
@@ -331,7 +378,10 @@ export default function Auth() {
                         setAuthStep('mobile');
                       } catch (err: any) {
                         console.error('Google sign-in error:', err);
-                        setError(err?.message || 'Google sign-in failed. Please try again.');
+                        // Don't show error for redirect initiated (expected behavior on mobile)
+                        if (err.message !== 'REDIRECT_INITIATED') {
+                          setError(err?.message || 'Google sign-in failed. Please try again.');
+                        }
                       } finally {
                         setLoading(false);
                       }

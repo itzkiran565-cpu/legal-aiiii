@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import { Capacitor } from '@capacitor/core';
 
 const firebaseConfig = {
   apiKey: "AIzaSyD4Sd_VpWiqe8bM89qzmFaQd2de_Jthe2M",
@@ -16,4 +17,11 @@ const app = initializeApp(firebaseConfig);
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+// Configure auth for mobile
+if (Capacitor.isNativePlatform()) {
+  // For mobile apps, configure OAuth to avoid external browser popup
+  auth.settings.appVerificationDisabledForTesting = false;
+}
+
 export default app;

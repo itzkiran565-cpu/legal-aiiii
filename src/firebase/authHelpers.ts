@@ -2,6 +2,8 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
   onAuthStateChanged,
   GoogleAuthProvider,
@@ -18,6 +20,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { auth, db } from './config';
+import { Capacitor } from '@capacitor/core';
 
 export type UserType = 'citizen' | 'lawyer';
 
@@ -82,7 +85,32 @@ export async function signInWithEmail(
 
 export async function signInWithGoogle(): Promise<UserProfile> {
   const provider = new GoogleAuthProvider();
-  const credential = await signInWithPopup(auth, provider);
+
+  let credential;
+  if (Capacitor.isNativePlatform()) {
+    // For mobile apps, use redirect method to avoid popup issues
+    try {
+      // Check if we have a redirect result first
+      const redirectResult = await getRedirectResult(auth);
+      if (redirectResult) {
+        credential = { user: redirectResult.user };
+      } else {
+        // Start the redirect flow
+        await signInWithRedirect(auth, provider);
+        // This will throw an error and redirect, so we need to handle it
+        throw new Error('REDIRECT_INITIATED');
+      }
+    } catch (error: any) {
+      if (error.message === 'REDIRECT_INITIATED') {
+        throw error; // Re-throw to indicate redirect was initiated
+      }
+      throw error;
+    }
+  } else {
+    // For web, use popup method
+    credential = await signInWithPopup(auth, provider);
+  }
+
   const firebaseUser = credential.user;
 
   const docRef = doc(db, 'users', firebaseUser.uid);
@@ -115,6 +143,51 @@ export async function signInWithGoogle(): Promise<UserProfile> {
 
   await setDoc(docRef, profile);
   return profile;
+}
+
+export async function handleGoogleRedirectResult(): Promise<UserProfile> {
+  try {
+    const result = await getRedirectResult(auth);
+    if (!result) {
+      throw new Error('No redirect result available');
+    }
+
+    const firebaseUser = result.user;
+
+    const docRef = doc(db, 'users', firebaseUser.uid);
+    const docSnap = await getDoc(docRef);
+
+    if (docSnap.exists()) {
+      const data = docSnap.data() as UserProfile & { type?: string };
+      return {
+        ...data,
+        type: normalizeUserType(data.type ?? 'citizen'),
+      };
+    }
+
+    const name = firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User';
+    const initials = name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
+
+    const profile: UserProfile = {
+      uid: firebaseUser.uid,
+      name,
+      email: firebaseUser.email || '',
+      type: 'citizen',
+      avatar: initials,
+      createdAt: serverTimestamp(),
+    };
+
+    await setDoc(docRef, profile);
+    return profile;
+  } catch (error) {
+    console.error('Error handling redirect result:', error);
+    throw error;
+  }
 }
 
 // ─── Fetch Firestore Profile ───────────────────────────────────────────────────
