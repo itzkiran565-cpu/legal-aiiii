@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LegalAI</string>
+    <string name="title_activity_main">LegalAI</string>
+    <string name="package_name">com.legalai.app</string>
+    <string name="custom_url_scheme">com.legalai.app</string>
+</resources>
