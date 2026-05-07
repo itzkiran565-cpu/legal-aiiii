@@ -9,7 +9,7 @@ const userNavItems = [
   { path: '/documents', label: 'Upload Document' },
   { path: '/documents#summary', label: 'Document Summary' },
   { path: '/chat', label: 'AI Chat' },
-  { path: '#suggestions', label: 'Next Step Suggestions' },
+  { path: '/next-steps', label: 'Next Step Suggestions' },
   { path: '/lawyers', label: 'Users List' },
   { path: '/profile', label: 'Profile' },
   { path: '/settings', label: 'Settings' },

@@ -22,6 +22,7 @@ const Analysis = lazy(() => import('./pages/Analysis'));
 const AnalysisTools = lazy(() => import('./pages/AnalysisTools'));
 const Communication = lazy(() => import('./pages/Communication'));
 const Analytics = lazy(() => import('./pages/Analytics'));
+const NextSteps = lazy(() => import('./pages/NextSteps'));
 
 function LoadingScreen() {
   return (
@@ -106,6 +107,7 @@ export default function App() {
             <Route path="/analytics" element={<Suspense fallback={<LoadingScreen />}><Analytics /></Suspense>} />
             <Route path="/profile" element={<Suspense fallback={<LoadingScreen />}><Profile /></Suspense>} />
             <Route path="/settings" element={<Suspense fallback={<LoadingScreen />}><Settings /></Suspense>} />
+            <Route path="/next-steps" element={<Suspense fallback={<LoadingScreen />}><NextSteps /></Suspense>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

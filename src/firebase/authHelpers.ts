@@ -10,6 +10,7 @@ import {
   type User as FirebaseUser,
   updateProfile,
   RecaptchaVerifier,
+  type ApplicationVerifier,
   signInWithPhoneNumber,
   type ConfirmationResult,
 } from 'firebase/auth';
@@ -228,44 +229,127 @@ export async function signOutUser(): Promise<void> {
 // ─── Phone Authentication ──────────────────────────────────────────────────────
 let recaptchaVerifier: RecaptchaVerifier | null = null;
 
-export function setupRecaptcha(containerId: string = 'recaptcha-container'): RecaptchaVerifier {
+export async function setupRecaptcha(containerId: string = 'recaptcha-container'): Promise<RecaptchaVerifier> {
   if (recaptchaVerifier) {
-    recaptchaVerifier.clear();
+    try {
+      (recaptchaVerifier as RecaptchaVerifier).clear();
+      console.log('Cleared previous reCAPTCHA verifier');
+    } catch (error) {
+      console.warn('Failed to clear existing reCAPTCHA verifier:', error);
+    }
+    recaptchaVerifier = null;
   }
 
-  recaptchaVerifier = new RecaptchaVerifier(auth, containerId, {
-    size: 'invisible', // Changed from 'invisible' to 'normal' for better compatibility
-    callback: () => {
-      console.log('reCAPTCHA solved');
-    },
-    'expired-callback': () => {
-      console.log('reCAPTCHA expired');
-    },
-  });
+  // Step 1: Wait for reCAPTCHA script API to be available
+  console.log('Waiting for reCAPTCHA script to be available...');
+  let scriptReady = false;
+  let scriptAttempts = 0;
+  const maxScriptAttempts = 100; // 10 seconds
 
-  return recaptchaVerifier;
+  while (!scriptReady && scriptAttempts < maxScriptAttempts) {
+    if (typeof (window as any).grecaptcha !== 'undefined') {
+      scriptReady = true;
+      console.log('✓ reCAPTCHA script is available');
+    } else {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      scriptAttempts++;
+    }
+  }
+
+  if (!scriptReady) {
+    throw new Error(
+      'reCAPTCHA script (grecaptcha) not loaded. Ensure this line is in your <head>: ' +
+      '<script src="https://www.google.com/recaptcha/api.js" async defer></script>'
+    );
+  }
+
+  // Step 2: Wait for container to be available in DOM
+  console.log('Waiting for container element...');
+  let container = document.getElementById(containerId);
+  let containerAttempts = 0;
+  const maxContainerAttempts = 50; // 5 seconds with 100ms intervals
+
+  while (!container && containerAttempts < maxContainerAttempts) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    container = document.getElementById(containerId);
+    containerAttempts++;
+  }
+
+  if (!container) {
+    throw new Error(
+      `Container element with id "${containerId}" not found after 5 seconds. ` +
+      `Make sure <div id="${containerId}"></div> is rendered in the component.`
+    );
+  }
+
+  console.log('✓ Container element found');
+
+  // Step 3: Create RecaptchaVerifier
+  try {
+    console.log('Creating RecaptchaVerifier with size=normal');
+    
+    // Use a try-catch specifically for RecaptchaVerifier creation to catch Firebase errors
+    try {
+      recaptchaVerifier = new RecaptchaVerifier(auth, containerId, {
+        size: 'normal', // User needs to see and solve the captcha for phone auth
+        theme: 'light',
+        callback: () => {
+          console.log('✓ reCAPTCHA solved successfully');
+        },
+        'expired-callback': () => {
+          console.log('⚠ reCAPTCHA expired - will need to be re-solved');
+          recaptchaVerifier = null;
+        },
+        'error-callback': () => {
+          console.error('✗ reCAPTCHA error callback triggered');
+          recaptchaVerifier = null;
+        }
+      });
+    } catch (err: any) {
+      // Check if this is a missing captcha key error
+      if (err?.message?.includes('ReCAPTCHA key')) {
+        throw new Error(
+          'reCAPTCHA key not configured. Make sure you have enabled reCAPTCHA keys in Firebase Console ' +
+          'at Authentication → Security → reCAPTCHA Enterprise (or reCAPTCHA v3).'
+        );
+      }
+      throw err;
+    }
+
+    console.log('✓ RecaptchaVerifier created successfully for container:', containerId);
+    return recaptchaVerifier as RecaptchaVerifier;
+  } catch (error: any) {
+    console.error('✗ Failed to create RecaptchaVerifier:', error);
+    throw error;
+  }
 }
 
 export async function sendOTP(phoneNumber: string): Promise<ConfirmationResult> {
   if (!recaptchaVerifier) {
-    throw new Error('reCAPTCHA not initialized. Call setupRecaptcha first.');
+    console.log('No reCAPTCHA verifier found, initializing...');
+    await setupRecaptcha();
   }
 
   // Ensure phone number is in international format
   const formattedPhone = phoneNumber.startsWith('+') ? phoneNumber : `+91${phoneNumber}`;
 
-  console.log('Sending OTP to:', formattedPhone);
+  console.log('Starting OTP send for:', formattedPhone);
 
-  // In development, you can use test phone numbers
-  // Test phone numbers can be configured in Firebase Console under Phone Authentication > Test Numbers
-  // For example: +91 9999999999 with test code 123456
+  // Check if Google reCAPTCHA script is loaded
+  if (typeof (window as any).grecaptcha === 'undefined') {
+    throw new Error('reCAPTCHA script not loaded. Please refresh the page and try again.');
+  }
 
   try {
-    const confirmationResult = await signInWithPhoneNumber(auth, formattedPhone, recaptchaVerifier);
-    console.log('OTP sent successfully');
+    console.log('Calling signInWithPhoneNumber with recaptchaVerifier...');
+    const confirmationResult = await signInWithPhoneNumber(auth, formattedPhone, recaptchaVerifier as ApplicationVerifier);
+    console.log('OTP sent successfully, confirmationResult received');
     return confirmationResult;
+
   } catch (error: any) {
     console.error('Error sending OTP:', error);
+    // Reset verifier on error so next attempt gets a fresh one
+    recaptchaVerifier = null;
 
     // Provide more specific error messages
     if (error.code === 'auth/invalid-phone-number') {
@@ -283,7 +367,9 @@ export async function sendOTP(phoneNumber: string): Promise<ConfirmationResult> 
     } else if (error.code === 'auth/code-expired') {
       throw new Error('Verification code has expired. Please request a new code.');
     } else if (error.code === 'auth/operation-not-allowed') {
-      throw new Error('Phone authentication is not enabled. Please enable it in Firebase Console.');
+      throw new Error('Phone authentication is not enabled. Please enable it in Firebase Console > Authentication > Sign-in method > Phone.');
+    } else if (error.message?.includes('RecaptchaVerifier')) {
+      throw new Error('reCAPTCHA widget failed to load. Please refresh the page and try again.');
     } else {
       throw new Error(`Failed to send OTP: ${error.message || 'Unknown error'}`);
     }

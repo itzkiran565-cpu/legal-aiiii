@@ -125,6 +125,7 @@ export default function Dashboard() {
               { title: 'Upload Document', description: 'Review contracts, notices and agreements in seconds', route: '/documents' },
               { title: 'AI Chat', description: 'Ask legal questions or get drafting help', route: '/chat' },
               { title: 'Find a Lawyer', description: 'Search verified lawyers and book consultations', route: '/lawyers' },
+              { title: 'Next Step Suggestions', description: 'Get a personalised legal roadmap with actionable steps', route: '/next-steps' },
               { title: 'Settings', description: 'Set your API key for AI chat', route: '/settings' },
             ]).map((card) => (
               <motion.div
@@ -141,6 +142,30 @@ export default function Dashboard() {
               </motion.div>
             ))}
           </div>
+
+          {/* Next Step Suggestions Banner — citizen only */}
+          {!isLawyer && (
+            <motion.div
+              variants={cardVariants}
+              className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-mint-600 to-emerald-700 p-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 cursor-pointer shadow-md group"
+              onClick={() => navigate('/next-steps')}
+            >
+              <div className="relative z-10">
+                <div className="text-xs font-bold uppercase tracking-widest text-mint-200 mb-1">💡 {t('Personalised Roadmap')}</div>
+                <h3 className="text-xl font-bold text-white mb-1">{t('Next Step Suggestions')}</h3>
+                <p className="text-mint-100 text-sm leading-relaxed max-w-lg">
+                  {t("Not sure what to do next? Get a step-by-step legal roadmap tailored to your situation—from uploading documents to finding the right lawyer.")}
+                </p>
+              </div>
+              <div className="relative z-10 shrink-0">
+                <div className="px-6 py-3 bg-white text-mint-700 font-semibold rounded-full text-sm shadow-sm group-hover:shadow-md transition-shadow">
+                  {t('View Suggestions')} →
+                </div>
+              </div>
+              <div className="absolute -right-6 -top-6 w-36 h-36 rounded-full bg-white/5 pointer-events-none" />
+              <div className="absolute right-16 -bottom-8 w-24 h-24 rounded-full bg-white/5 pointer-events-none" />
+            </motion.div>
+          )}
 
           {/* Demo Documents Row */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

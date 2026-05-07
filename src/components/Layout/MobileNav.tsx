@@ -1,15 +1,15 @@
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Activity, Home, FileText, MessageSquare, Users, User, Briefcase, BarChart3, Settings } from 'lucide-react';
+import { Activity, Home, FileText, MessageSquare, Users, User, Briefcase, BarChart3, Settings, Lightbulb } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 
 // User mobile navigation items
 const userNavItems = [
   { path: '/dashboard', icon: Home, label: 'Home' },
   { path: '/documents', icon: FileText, label: 'Docs' },
+  { path: '/next-steps', icon: Lightbulb, label: 'Next Steps' },
   { path: '/chat', icon: MessageSquare, label: 'Chat' },
-  { path: '/lawyers', icon: Users, label: 'Find a Lawyer' },
+  { path: '/lawyers', icon: Users, label: 'Lawyers' },
   { path: '/profile', icon: User, label: 'Profile' },
-  { path: '/settings', icon: Settings, label: 'Settings' },
 ];
 
 // Lawyer mobile navigation items

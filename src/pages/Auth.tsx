@@ -147,13 +147,26 @@ export default function Auth() {
 
     setLoading(true);
     try {
+      console.log('=== Starting OTP Flow ===');
+      console.log('1. Setting up reCAPTCHA...');
+      
       // Setup reCAPTCHA and send real OTP
-      setupRecaptcha('recaptcha-container');
+      await setupRecaptcha('recaptcha-container');
+      
+      console.log('2. Calling sendOTP()...');
       const result = await sendOTP(mobileNumber);
+      
+      console.log('3. OTP sent successfully, storing confirmation result');
       setConfirmationResult(result);
+      setOtp('');
+      setError(null);
+      
+      console.log('4. Moving to OTP verification page');
       setAuthStep('otp');
+      
+      console.log('=== OTP Flow Complete ===');
     } catch (err: any) {
-      console.error('Error sending OTP:', err);
+      console.error('Error in OTP flow:', err);
       setError(err?.message || 'Failed to send OTP. Please try again.');
     } finally {
       setLoading(false);
@@ -615,6 +628,9 @@ export default function Auth() {
                         </>
                       )}
                     </motion.button>
+                    
+                    {/* reCAPTCHA container - placed here so user can see and interact with it */}
+                    <div id="recaptcha-container" className="flex justify-center mt-3"></div>
                   </form>
 
                   <button
@@ -709,8 +725,6 @@ export default function Auth() {
         </div>
       </motion.div>
     </div>
-    {/* reCAPTCHA container */}
-    <div id="recaptcha-container"></div>
     </>
   );
 }
