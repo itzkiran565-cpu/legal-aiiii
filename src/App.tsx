@@ -23,6 +23,11 @@ const AnalysisTools = lazy(() => import('./pages/AnalysisTools'));
 const Communication = lazy(() => import('./pages/Communication'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const NextSteps = lazy(() => import('./pages/NextSteps'));
+const DocumentGenerator = lazy(() => import('./pages/DocumentGenerator'));
+const ComplianceRisk = lazy(() => import('./pages/ComplianceRisk'));
+const CaseLawSearch = lazy(() => import('./pages/CaseLawSearch'));
+const NegotiationAssistant = lazy(() => import('./pages/NegotiationAssistant'));
+const VoiceLegalStudio = lazy(() => import('./pages/VoiceLegalStudio'));
 
 function LoadingScreen() {
   return (
@@ -108,6 +113,11 @@ export default function App() {
             <Route path="/profile" element={<Suspense fallback={<LoadingScreen />}><Profile /></Suspense>} />
             <Route path="/settings" element={<Suspense fallback={<LoadingScreen />}><Settings /></Suspense>} />
             <Route path="/next-steps" element={<Suspense fallback={<LoadingScreen />}><NextSteps /></Suspense>} />
+            <Route path="/generator" element={<Suspense fallback={<LoadingScreen />}><DocumentGenerator /></Suspense>} />
+            <Route path="/compliance" element={<Suspense fallback={<LoadingScreen />}><ComplianceRisk /></Suspense>} />
+            <Route path="/case-law" element={<Suspense fallback={<LoadingScreen />}><CaseLawSearch /></Suspense>} />
+            <Route path="/negotiation" element={<Suspense fallback={<LoadingScreen />}><NegotiationAssistant /></Suspense>} />
+            <Route path="/voice-studio" element={<Suspense fallback={<LoadingScreen />}><VoiceLegalStudio /></Suspense>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

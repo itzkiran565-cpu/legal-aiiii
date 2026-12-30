@@ -1,13 +1,18 @@
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Activity, Home, FileText, MessageSquare, Users, User, Briefcase, BarChart3, Settings, Lightbulb } from 'lucide-react';
+import { Activity, Home, FileText, MessageSquare, Users, User, Briefcase, BarChart3, Settings, Lightbulb, Mic, ShieldAlert, Scale, Handshake, FilePlus2 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 
 // User mobile navigation items
 const userNavItems = [
   { path: '/dashboard', icon: Home, label: 'Home' },
+  { path: '/voice-studio', icon: Mic, label: 'Voice' },
   { path: '/documents', icon: FileText, label: 'Docs' },
-  { path: '/next-steps', icon: Lightbulb, label: 'Next Steps' },
+  { path: '/generator', icon: FilePlus2, label: 'Generator' },
+  { path: '/compliance', icon: ShieldAlert, label: 'Risk' },
+  { path: '/case-law', icon: Scale, label: 'Case Law' },
+  { path: '/negotiation', icon: Handshake, label: 'Negotiate' },
   { path: '/chat', icon: MessageSquare, label: 'Chat' },
+  { path: '/next-steps', icon: Lightbulb, label: 'Next Steps' },
   { path: '/lawyers', icon: Users, label: 'Lawyers' },
   { path: '/profile', icon: User, label: 'Profile' },
 ];
@@ -15,6 +20,11 @@ const userNavItems = [
 // Lawyer mobile navigation items
 const lawyerNavItems = [
   { path: '/cases', icon: Briefcase, label: 'Cases' },
+  { path: '/voice-studio', icon: Mic, label: 'Voice' },
+  { path: '/compliance', icon: ShieldAlert, label: 'Risk' },
+  { path: '/case-law', icon: Scale, label: 'Case Law' },
+  { path: '/generator', icon: FilePlus2, label: 'Generator' },
+  { path: '/negotiation', icon: Handshake, label: 'Negotiate' },
   { path: '/analysis', icon: Activity, label: 'Analysis' },
   { path: '/clients', icon: Users, label: 'Clients' },
   { path: '/analytics', icon: BarChart3, label: 'Analytics' },
@@ -33,7 +43,7 @@ export default function MobileNav() {
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-2 py-2 z-50 md:hidden safe-area-pb">
-      <div className="flex items-center justify-around">
+      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
         {navItems.map((item) => {
           const isActive = location.pathname === item.path || 
             (item.path === '/dashboard' && location.pathname === '/');
@@ -43,7 +53,7 @@ export default function MobileNav() {
             <button
               key={item.path}
               onClick={() => navigate(item.path)}
-              className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all min-w-[60px] ${
+              className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all min-w-[64px] shrink-0 ${
                 isActive
                   ? 'text-mint-600 bg-mint-50'
                   : 'text-slate-500 hover:text-slate-700'

@@ -3,23 +3,15 @@ import { useState, type FormEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Shield, Mail, Lock, User, ArrowRight, Eye, EyeOff,
-  Sparkles, Scale, Hash, AlertCircle, X, Phone, Key
+  Sparkles, Scale, Hash, AlertCircle, X
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { useTranslation } from '../context/TranslationContext';
-import { signUpWithEmail, signInWithEmail, signInWithGoogle, setupRecaptcha, sendOTP, verifyOTP, handleGoogleRedirectResult } from '../firebase/authHelpers';
+import { signUpWithEmail, signInWithEmail, signInWithGoogle, handleGoogleRedirectResult } from '../firebase/authHelpers';
 import { Capacitor } from '@capacitor/core';
 
 type Mode = 'login' | 'register';
 type UserType = 'citizen' | 'lawyer';
-type AuthStep = 'auth' | 'mobile' | 'otp';
-
-interface PendingUser {
-  name: string;
-  email: string;
-  type: UserType;
-  barMembership?: string;
-}
 
 function getFirebaseErrorMessage(code: string): string {
   switch (code) {
@@ -46,14 +38,6 @@ export default function Auth() {
   const [form, setForm] = useState({ name: '', email: '', password: '', barMembership: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // OTP flow states
-  const [authStep, setAuthStep] = useState<AuthStep>('auth');
-  const [pendingUser, setPendingUser] = useState<PendingUser | null>(null);
-  const [mobileNumber, setMobileNumber] = useState('');
-  const [otp, setOtp] = useState('');
-  const [confirmationResult, setConfirmationResult] = useState<any>(null);
-
   const [redirectLoading, setRedirectLoading] = useState(false);
 
   const isLawyer = userType === 'lawyer';
@@ -65,17 +49,16 @@ export default function Auth() {
         setRedirectLoading(true);
         try {
           const profile = await handleGoogleRedirectResult();
-          // Store user data and move to mobile verification
-          setPendingUser({
-            name: profile.name,
-            email: profile.email,
-            type: profile.type,
-            barMembership: profile.barMembership,
-          });
-          setAuthStep('mobile');
+          login(
+            profile.name,
+            profile.email,
+            profile.type,
+            profile.barMembership
+          );
+          setAuthLoading(false);
+          navigate('/dashboard');
         } catch (error: any) {
           console.error('Redirect result error:', error);
-          // Only show error if it's not a "no redirect result" error
           if (!error.message?.includes('No redirect result')) {
             setError('Google sign-in failed. Please try again.');
           }
@@ -112,15 +95,14 @@ export default function Auth() {
         profile = await signInWithEmail(form.email, form.password);
       }
 
-      // Store user data and move to mobile verification
-      // For login, use the selected userType; for register, use what was stored
-      setPendingUser({
-        name: profile.name,
-        email: profile.email,
-        type: mode === 'login' ? userType : profile.type,
-        barMembership: profile.barMembership,
-      });
-      setAuthStep('mobile');
+      login(
+        profile.name,
+        profile.email,
+        mode === 'login' ? userType : profile.type,
+        profile.barMembership
+      );
+      setAuthLoading(false);
+      navigate('/dashboard');
     } catch (err: any) {
       console.error("Firebase Error:", err);
       const code = err?.code ?? '';
@@ -131,90 +113,6 @@ export default function Auth() {
     }
   };
 
-  const handleMobileSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-
-    if (!mobileNumber.trim()) {
-      setError('Please enter your mobile number.');
-      return;
-    }
-
-    if (mobileNumber.length !== 10) {
-      setError('Please enter a valid 10-digit mobile number.');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      console.log('=== Starting OTP Flow ===');
-      console.log('1. Setting up reCAPTCHA...');
-      
-      // Setup reCAPTCHA and send real OTP
-      await setupRecaptcha('recaptcha-container');
-      
-      console.log('2. Calling sendOTP()...');
-      const result = await sendOTP(mobileNumber);
-      
-      console.log('3. OTP sent successfully, storing confirmation result');
-      setConfirmationResult(result);
-      setOtp('');
-      setError(null);
-      
-      console.log('4. Moving to OTP verification page');
-      setAuthStep('otp');
-      
-      console.log('=== OTP Flow Complete ===');
-    } catch (err: any) {
-      console.error('Error in OTP flow:', err);
-      setError(err?.message || 'Failed to send OTP. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleOTPSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-
-    if (!otp.trim() || otp.length !== 6) {
-      setError('Please enter a valid 6-digit OTP.');
-      return;
-    }
-
-    if (!confirmationResult) {
-      setError('Session expired. Please try again.');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      // Verify real OTP
-      await verifyOTP(confirmationResult, otp);
-      login(
-        pendingUser!.name,
-        pendingUser!.email,
-        pendingUser!.type,
-        pendingUser!.barMembership
-      );
-      setAuthLoading(false);
-      navigate('/dashboard');
-    } catch (err: any) {
-      console.error('Error verifying OTP:', err);
-      setError(err?.message || 'Invalid OTP. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleBackToAuth = () => {
-    setAuthStep('auth');
-    setPendingUser(null);
-    setMobileNumber('');
-    setOtp('');
-    setConfirmationResult(null);
-    setError(null);
-  };
 
   return (
     <>
@@ -310,20 +208,19 @@ export default function Auth() {
 
           <AnimatePresence mode="wait">
             <motion.div
-              key={authStep}
+              key={mode}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.25 }}
             >
-              {authStep === 'auth' && (
-                <>
-                  <h2 className="text-2xl font-serif font-bold text-slate-900 mb-1">
-                    {mode === 'login' ? t('Welcome back') : t('Join LEGAL AI')}
-                  </h2>
-                  <p className="text-slate-500 text-sm mb-8">
-                    {mode === 'login' ? t('Sign in to your account to continue') : t('Create your free account today')}
-                  </p>
+              <>
+                <h2 className="text-2xl font-serif font-bold text-slate-900 mb-1">
+                  {mode === 'login' ? t('Welcome back') : t('Join LEGAL AI')}
+                </h2>
+                <p className="text-slate-500 text-sm mb-8">
+                  {mode === 'login' ? t('Sign in to your account to continue') : t('Create your free account today')}
+                </p>
 
               {/* Error Banner */}
               <AnimatePresence>
@@ -381,17 +278,16 @@ export default function Auth() {
                       setError(null);
                       try {
                         const profile = await signInWithGoogle();
-                        // Store user data and move to mobile verification
-                        setPendingUser({
-                          name: profile.name,
-                          email: profile.email,
-                          type: profile.type,
-                          barMembership: profile.barMembership,
-                        });
-                        setAuthStep('mobile');
+                        login(
+                          profile.name,
+                          profile.email,
+                          profile.type,
+                          profile.barMembership
+                        );
+                        setAuthLoading(false);
+                        navigate('/dashboard');
                       } catch (err: any) {
                         console.error('Google sign-in error:', err);
-                        // Don't show error for redirect initiated (expected behavior on mobile)
                         if (err.message !== 'REDIRECT_INITIATED') {
                           setError(err?.message || 'Google sign-in failed. Please try again.');
                         }
@@ -401,7 +297,7 @@ export default function Auth() {
                     }}
                     className="w-full inline-flex items-center justify-center gap-3 py-3.5 rounded-2xl border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-50 transition-colors"
                   >
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">G</span>
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">G</span>
                     {t('Continue with Google')}
                   </button>
                 )}
@@ -559,167 +455,6 @@ export default function Auth() {
                 </div>
               </div>
                 </>
-              )}
-
-              {authStep === 'mobile' && pendingUser && (
-                <>
-                  <div className="text-center mb-8">
-                    <h2 className="text-2xl font-serif font-bold text-slate-900 mb-1">
-                      {t('Verify Your Mobile')}
-                    </h2>
-                    <p className="text-slate-500 text-sm">
-                      {t('Enter your mobile number to receive a verification code')}
-                    </p>
-                    <div className="mt-4 p-3 bg-mint-50 border border-mint-200 rounded-xl">
-                      <p className="text-sm text-mint-800">
-                        <strong>{t('Welcome')}, {pendingUser.name}!</strong>
-                      </p>
-                      <p className="text-xs text-mint-600 mt-1">
-                        {t('Email')}: {pendingUser.email}
-                      </p>
-                    </div>
-                  </div>
-
-                  <form onSubmit={handleMobileSubmit} className="space-y-4">
-                    <div>
-                      <label className="text-xs text-slate-500 uppercase tracking-wider mb-1.5 block">
-                        {t('Mobile Number')}
-                      </label>
-                      <div className="relative">
-                        <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-                        <input
-                          type="tel"
-                          required
-                          className="input-field pl-10"
-                          placeholder="9876543210"
-                          value={mobileNumber}
-                          onChange={e => setMobileNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                          maxLength={10}
-                        />
-                      </div>
-                      <p className="text-xs text-slate-600 mt-1.5 flex items-center gap-1">
-                        <Shield size={11} className="text-mint-600" />
-                        {t('Enter 10-digit mobile number without country code')}
-                      </p>
-                      <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
-                        <AlertCircle size={11} />
-                        {t('Note: Phone authentication must be enabled in Firebase Console')}
-                      </p>
-                    </div>
-
-                    <motion.button
-                      type="submit"
-                      disabled={loading || mobileNumber.length !== 10}
-                      className="btn-primary w-full flex items-center justify-center gap-2 py-3.5 text-base mt-2"
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                    >
-                      {loading ? (
-                        <motion.div
-                          animate={{ rotate: 360 }}
-                          transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                          className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full"
-                        />
-                      ) : (
-                        <>
-                          <Sparkles size={16} />
-                          {t('Send OTP')}
-                          <ArrowRight size={16} />
-                        </>
-                      )}
-                    </motion.button>
-                    
-                    {/* reCAPTCHA container - placed here so user can see and interact with it */}
-                    <div id="recaptcha-container" className="flex justify-center mt-3"></div>
-                  </form>
-
-                  <button
-                    onClick={handleBackToAuth}
-                    className="w-full mt-4 py-2.5 px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-sm font-medium hover:border-slate-300 hover:bg-slate-50 transition-colors"
-                  >
-                    {t('Back to Sign In')}
-                  </button>
-                </>
-              )}
-
-              {authStep === 'otp' && pendingUser && (
-                <>
-                  <div className="text-center mb-8">
-                    <h2 className="text-2xl font-serif font-bold text-slate-900 mb-1">
-                      {t('Enter Verification Code')}
-                    </h2>
-                    <p className="text-slate-500 text-sm">
-                      {t('We sent a 6-digit code to')} +91 {mobileNumber}
-                    </p>
-                    <div className="mt-4 p-3 bg-mint-50 border border-mint-200 rounded-xl">
-                      <p className="text-sm text-mint-800">
-                        <strong>{t('Welcome')}, {pendingUser.name}!</strong>
-                      </p>
-                    </div>
-                  </div>
-
-                  <form onSubmit={handleOTPSubmit} className="space-y-4">
-                    <div>
-                      <label className="text-xs text-slate-500 uppercase tracking-wider mb-1.5 block">
-                        {t('Verification Code')}
-                      </label>
-                      <div className="relative">
-                        <Key size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-                        <input
-                          type="text"
-                          required
-                          className="input-field pl-10 text-center text-2xl font-mono tracking-widest"
-                          placeholder="000000"
-                          value={otp}
-                          onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          maxLength={6}
-                        />
-                      </div>
-                      <p className="text-xs text-slate-600 mt-1.5 text-center">
-                        {t('Enter the 6-digit code sent to your mobile')}
-                      </p>
-                    </div>
-
-                    <motion.button
-                      type="submit"
-                      disabled={loading || otp.length !== 6}
-                      className="btn-primary w-full flex items-center justify-center gap-2 py-3.5 text-base mt-2"
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                    >
-                      {loading ? (
-                        <motion.div
-                          animate={{ rotate: 360 }}
-                          transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                          className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full"
-                        />
-                      ) : (
-                        <>
-                          <Sparkles size={16} />
-                          {t('Verify & Continue')}
-                          <ArrowRight size={16} />
-                        </>
-                      )}
-                    </motion.button>
-                  </form>
-
-                  <div className="mt-6 space-y-3">
-                    <button
-                      onClick={handleMobileSubmit}
-                      disabled={loading}
-                      className="w-full py-2.5 px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-sm font-medium hover:border-slate-300 hover:bg-slate-50 transition-colors disabled:opacity-50"
-                    >
-                      {t('Resend OTP')}
-                    </button>
-                    <button
-                      onClick={handleBackToAuth}
-                      className="w-full py-2.5 px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-sm font-medium hover:border-slate-300 hover:bg-slate-50 transition-colors"
-                    >
-                      {t('Back to Mobile')}
-                    </button>
-                  </div>
-                </>
-              )}
             </motion.div>
           </AnimatePresence>
         </div>

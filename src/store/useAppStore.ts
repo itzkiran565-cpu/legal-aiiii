@@ -3,7 +3,20 @@ import { persist } from 'zustand/middleware';
 import { DEMO_CHAT_HISTORY, DEMO_CASES, DEMO_CLIENTS, DEMO_COMMUNICATIONS } from '../data/demoData';
 import type { LawyerCase, Communication } from '../data/demoData';
 
-export type LawyerClient = typeof DEMO_CLIENTS[0];
+export interface LawyerClient {
+  id: string;
+  name: string;
+  avatar: string;
+  email: string;
+  phone: string;
+  location: string;
+  caseType: string;
+  caseStatus: string;
+  lastContact: string;
+  documents: number;
+  nextHearing?: string;
+  notes: string;
+}
 
 export interface Message {
   id: string;
