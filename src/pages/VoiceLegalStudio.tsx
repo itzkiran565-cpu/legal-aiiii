@@ -253,41 +253,51 @@ export default function VoiceLegalStudio() {
     // 1. For normal/common responses, use Voice Studio's built-in response first
     let fullReply = generateDynamicLegalResponse(inputText) || '';
 
-    // 2. For any other/random question, use Gemini API
+    // 2. For any other/random question, use Gemini API with automatic model fallback
     if (!fullReply && geminiKey.trim()) {
-      try {
-        const langHint =
-          voiceLang === 'hi-IN'
-            ? 'Reply in Hindi.'
-            : voiceLang === 'te-IN'
-            ? 'Reply in Telugu.'
-            : 'Reply in English.';
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey.trim()}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    {
-                      text: `You are a helpful, concise voice assistant for an Indian Legal AI app. Answer any question clearly in 2-4 spoken sentences. ${langHint}\n\nUser: ${inputText}`,
-                    },
-                  ],
-                },
-              ],
-            }),
+      const langHint =
+        voiceLang === 'hi-IN'
+          ? 'Reply in Hindi.'
+          : voiceLang === 'te-IN'
+          ? 'Reply in Telugu.'
+          : 'Reply in English.';
+      const models = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+      let lastError = '';
+
+      for (const model of models) {
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey.trim()}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      {
+                        text: `You are a helpful, concise voice assistant for an Indian Legal AI app. Answer any question clearly in 2-4 spoken sentences. ${langHint}\n\nUser: ${inputText}`,
+                      },
+                    ],
+                  },
+                ],
+              }),
+            }
+          );
+          const data = await res.json();
+          if (res.ok && !data?.error) {
+            fullReply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+            if (fullReply) break;
+          } else {
+            lastError = data?.error?.message || res.statusText;
           }
-        );
-        const data = await res.json();
-        if (!res.ok || data?.error) {
-          fullReply = `Gemini API error: ${data?.error?.message || res.statusText}`;
-        } else {
-          fullReply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+        } catch (err: any) {
+          lastError = err?.message || 'Check internet connection';
         }
-      } catch (err: any) {
-        fullReply = `Network error calling Gemini: ${err?.message || 'Check internet connection'}`;
+      }
+
+      if (!fullReply && lastError) {
+        fullReply = `Gemini API error: ${lastError}`;
       }
     }
 
